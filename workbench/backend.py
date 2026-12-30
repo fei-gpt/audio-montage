@@ -342,6 +342,19 @@ class Workbench:
     def wroot(self,w):
         if not re.fullmatch(r'[a-f0-9]{32}',w): raise Problem('无效账号工作区',404)
         path=self.root/'workspaces'/w; path.mkdir(parents=True,exist_ok=True);return path
+    def visible_products(self):
+        removed={row['product_id'] for row in self.store.all('removed_product','root')}
+        return [row for row in self.store.all('product','root') if row['id'] not in removed]
+
+    def remove_product(self,p,name):
+        with self.lock:
+            product=self.store.get('product',p,'root')
+            if name!=product['name']:raise Problem('产品名称已变化，请重新选择',409)
+            if any(row['product_id']==p for row in self.store.all('removed_product','root')):
+                return {'deleted':True}
+            self.store.put('removed_product','root',{'product_id':p})
+        return {'deleted':True}
+
     def create_product(self,name):
         name=str(name).strip()
         if not name or len(name)>100: raise Problem('请填写1–100字产品名称')

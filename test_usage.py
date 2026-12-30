@@ -16,19 +16,19 @@ class UsageTest(unittest.TestCase):
     task=fixtures.EditingTest.task
     proposal=fixtures.EditingTest.proposal
 
-    def test_fifth_use_only_for_hihi_and_meet(self):
+    def test_higher_limit_for_hihi_and_meet(self):
         from workbench.usage import usage_snapshot,usage_issue
-        b,t=history(self,4)
+        b,t=history(self,5)
         for name in ('hihi','meetokivivi','toy','lightplay'):
             self.app.store.put('workspace',self.p['id'],dict(self.w,name=name))
             snapshot=usage_snapshot(self.app.store,t,b)
             sha=self.asset['sha256']
             if name in ('toy','lightplay'):
-                self.assertIn('3次',usage_issue(snapshot,t['id'],sha,[0,30]))
+                self.assertIn('5次',usage_issue(snapshot,t['id'],sha,[0,30]))
             else:
                 self.assertFalse(usage_issue(snapshot,t['id'],sha,[0,30]))
-                snapshot[1][sha]=[{'ranges':[[0,30]]}]
-                self.assertIn('5次',usage_issue(snapshot,t['id'],sha,[0,30]))
+                snapshot[1][sha]=[{'ranges':[[0,30]]} for _ in range(2)]
+                self.assertIn('7次',usage_issue(snapshot,t['id'],sha,[0,30]))
 
     def test_limit_counts_outputs_on_the_same_source_frame(self):
         from workbench.usage import overlapping_uses
@@ -87,19 +87,19 @@ def history(self,count):
     return b,t
 
 
-def test_three_successful_outputs_cap_overlapping_range_and_sync_is_idempotent(self):
-    b,t=history(self,3)
+def test_five_successful_outputs_cap_overlapping_range_and_sync_is_idempotent(self):
+    b,t=history(self,5)
     with patch.object(self.app.store,'get',wraps=self.app.store.get) as get:
-        self.assertEqual(len(ledger(self.app.store)[self.asset['sha256']]),3)
+        self.assertEqual(len(ledger(self.app.store)[self.asset['sha256']]),5)
         get.assert_called_once_with('edit_batch',b['id'],self.w['id'])
     self.assertTrue(self.app.editing.candidates(self.p['id'],self.w['id']))
-    with self.assertRaisesRegex(ValueError,'3次'):check(self.app.store,t,b)
+    with self.assertRaisesRegex(ValueError,'5次'):check(self.app.store,t,b)
     before=(self.library/'clip.mp4').read_bytes()
     sync(self.app.store);sync(self.app.store)
     index=json.loads((self.library/'素材引用次数索引.json').read_text(encoding='utf-8'))
     doc=index['素材'][self.asset['sha256']]
-    self.assertEqual(doc['引用次数'],3);self.assertFalse(doc['可继续引用'])
-    self.assertEqual(len(doc['references']),3)
+    self.assertEqual(doc['引用次数'],5);self.assertFalse(doc['可继续引用'])
+    self.assertEqual(len(doc['references']),5)
     self.assertEqual((self.library/'clip.mp4').read_bytes(),before)
 
 
@@ -116,16 +116,16 @@ def test_preview_failure_and_duplicate_parts_do_not_inflate_count(self):
 
 
 def test_concurrent_reservation_protects_last_slot_and_failed_job_releases_it(self):
-    b,t=history(self,2)
+    b,t=history(self,4)
     peer=dict(t,id='reserved',status='running',dedup_reserved=True)
     self.app.store.put('edit_task',self.w['id'],peer)
-    with self.assertRaisesRegex(ValueError,'3次'):check(self.app.store,t,b)
+    with self.assertRaisesRegex(ValueError,'5次'):check(self.app.store,t,b)
     peer['status']='needs_attention';self.app.store.put('edit_task',self.w['id'],peer)
     check(self.app.store,t,b)
     self.app.editing.action(self.p['id'],self.w['id'],b['id'],'preview',{'task_ids':[peer['id']]})
     check(self.app.store,t,b)
 
 
-UsageTest.test_three_successful_outputs_cap_overlapping_range_and_sync_is_idempotent=test_three_successful_outputs_cap_overlapping_range_and_sync_is_idempotent
+UsageTest.test_five_successful_outputs_cap_overlapping_range_and_sync_is_idempotent=test_five_successful_outputs_cap_overlapping_range_and_sync_is_idempotent
 UsageTest.test_preview_failure_and_duplicate_parts_do_not_inflate_count=test_preview_failure_and_duplicate_parts_do_not_inflate_count
 UsageTest.test_concurrent_reservation_protects_last_slot_and_failed_job_releases_it=test_concurrent_reservation_protects_last_slot_and_failed_job_releases_it

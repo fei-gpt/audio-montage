@@ -5,13 +5,13 @@ from dataclasses import dataclass
 from pathlib import Path
 from montage import save, fingerprint
 
-LIMIT = 3
+LIMIT = 5
 SCHEMA = 'montage-source-usage-v1'
 
 
 def workspace_limit(store,workspace):
     name=store.get('workspace',workspace)['name'].strip().casefold()
-    return 5 if name in {'hihi','meet','meetokivivi'} else LIMIT
+    return 7 if name in {'hihi','meet','meetokivivi'} else LIMIT
 
 
 def sources(store, task):
@@ -194,6 +194,30 @@ def usage_issue(snapshot, task_id, sha, interval):
     if overlapping_uses(entries+occupied.get(sha,[]),interval)>=limit:
         return f'素材区间已达到{limit}次引用上限或剩余次数已被输出任务占用，请更换片段：'+sha[:12]
     return ''
+
+
+def available_trim_ranges(candidate, snapshot, task_id, minimum=1):
+    """Find usable subranges at frame boundaries around recorded references."""
+    import math
+    records,occupied,_=snapshot
+    sha=candidate['asset_sha256']
+    entries=[e for tid,e in records.events.get(sha,{}).items() if tid!=task_id]+occupied.get(sha,[])
+    if sha not in records.errors and len(entries)<snapshot[2]:
+        return candidate.get('safe_trim_ranges',[])
+    windows=[]
+    for span in candidate.get('safe_trim_ranges',[]):
+        lo=math.ceil(span['start']*30-1e-6)
+        hi=math.floor(span['end']*30+1e-6)
+        starts={lo}|{end for e in entries for _,end in e.get('ranges') or [] if lo<end<hi}
+        for start in sorted(starts):
+            left,right=start,hi
+            while left<right:
+                mid=(left+right+1)//2
+                if usage_issue(snapshot,task_id,sha,[start,mid]):right=mid-1
+                else:left=mid
+            if left-start>=minimum:
+                windows.append(dict(start=start/30,end=left/30))
+    return windows
 
 
 def check(store, task, batch):

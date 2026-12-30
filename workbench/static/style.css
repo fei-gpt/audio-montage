@@ -11,3 +11,21 @@
 
 .request-categories > div { display:flex; flex-wrap:wrap; gap:5px; margin-top:4px; }
 .request-categories button { padding:3px 8px; font-size:12px; }
+
+.edit-task-details {
+  max-height: 72vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.dialog-inner:has(> .edit-task-details) > .dialog-head {
+  gap: 12px;
+}
+.dialog-inner:has(> .edit-task-details) > .dialog-head h2 {
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.dialog-inner:has(> .edit-task-details) > .dialog-head button {
+  flex: none;
+}

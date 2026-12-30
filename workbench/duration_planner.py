@@ -56,9 +56,11 @@ def plan_by_duration(candidates, timeline, duration, used=(), max_nodes=20000, a
     rng=random.Random(seed)
     planned=batch_counts or {}
     usage_priority={
-        c['asset_sha256']:(planned.get(c['asset_sha256'],0),c.get('usage_count',0))
+        c['asset_sha256']:(planned.get(c['asset_sha256'],0),c.get('source_use_count',c.get('usage_count',0)))
         for c in candidates
     } if free_selection else {}
+    source_use_counts={c['id']:c.get('source_use_count',0) for c in candidates}
+    has_source_history=any(source_use_counts.values())
     total=math.ceil(duration*30-1e-7)
     cuts=set(required_cuts)
     boundaries=sorted(({min(total,max(0,math.ceil(s['end']*30-1e-7))) for s in timeline['segments']}|cuts|set(preferred_cuts)|{total})-{0})
@@ -119,6 +121,8 @@ def plan_by_duration(candidates, timeline, duration, used=(), max_nodes=20000, a
                 options.append(part)
         # Search all valid choices in random order, never filename/ID/length order.
         rng.shuffle(options)
+        if has_source_history:
+            options.sort(key=lambda part:source_use_counts[part['shot_id']])
         if ending_counts and index==len(budgets)-1:
             # Preserve random order among tied choices. Try alternatives before
             # finishing on a frequently used ending, including multi-shot fits.

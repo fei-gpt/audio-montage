@@ -5,7 +5,7 @@ from montage import fingerprint
 from workbench.backend import Problem
 from workbench.duration_planner import available_frames_at_30fps
 from workbench.reference import fit_beat, span_key
-from workbench.usage import usage_issue, usage_snapshot
+from workbench.usage import available_trim_ranges, usage_issue, usage_snapshot
 
 
 def inspect_edit(edit,b,t,*,options=False,selected_ids=None):
@@ -41,7 +41,7 @@ def inspect_edit(edit,b,t,*,options=False,selected_ids=None):
             issues.append(dict(index=index,name=part.get('source_name') or part['shot_id'],reason=reason,
                                replaceable=part['frames']>=minimum))
     if options and issues and not fixed:
-        from workbench.editing import source_group,shot_request_matches, shot_request_satisfied, contains_category
+        from workbench.editing import filename_allowed,source_group,shot_request_matches, shot_request_satisfied, contains_category
         from workbench.duration_planner import ascending
         rules=edit.task_batch(b,t)['rules']
         reference=b['rules'].get('reference_matching')==2
@@ -53,9 +53,10 @@ def inspect_edit(edit,b,t,*,options=False,selected_ids=None):
         originals={parts[i]['asset_id'] for i in problem_indices}
         eligible={key:a for key,a in assets.items() if key in originals or (a.get('origin_sha256') or a['sha256']) not in kept}
         library=[] if reference else edit.candidates(t['product_id'],t['workspace_id'],b['rules'].get('analysis_mode'),
-            b['rules'].get('use_prepared_files',False),active_versions=b['rules'].get('matching_mode','semantic')=='semantic',
+            b['rules'].get('use_prepared_files',False),allow_category_assets=not b.get('reference'),active_versions=b['rules'].get('matching_mode','semantic')=='semantic',
             allow_prepared_trim=edit.rhythm_trim_enabled(b),usage=snapshot[0],visible=eligible,
             shot_ids=selected_ids,browsing=selected_ids is None)
+        library=[c for c in library if filename_allowed(c.get('name'),rules.get('minimum_filename_number'))]
         by_id={c['id']:c for c in library}
         for issue in issues:
             i=issue['index']
@@ -77,7 +78,8 @@ def inspect_edit(edit,b,t,*,options=False,selected_ids=None):
                     if any(contains_category(c,r['excluded']) or not r['preferred'] and not shot_request_satisfied(r,c) for r in requests):continue
                     if i and i-1 not in problem_indices and ascending(parts[i-1]['source_name'],c['name']):continue
                     if not last and i+1 not in problem_indices and ascending(c['name'],parts[i+1]['source_name']):continue
-                    start,frames=fit_beat(c,original['frames']/30)
+                    ranges=available_trim_ranges(c,snapshot,t['id'],original['frames'])
+                    start,frames=fit_beat(dict(c,safe_trim_ranges=ranges),original['frames']/30)
                     choices.append(dict(shot_id=c['id'],source_name=c['name'],asset_sha256=c['asset_sha256'],
                                         start=start,frames=frames,reason='人工选择的等长替换镜头'))
                 choices.sort(key=lambda x:(-len(old_labels.intersection(by_id[x['shot_id']].get('confirmed_categories',[]))),x['source_name']))

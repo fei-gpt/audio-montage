@@ -60,7 +60,7 @@ class Handler(BaseHTTPRequestHandler):
                 name=urllib.parse.unquote(path).lstrip('/') or 'index.html';file=(STATIC/name).resolve()
                 if STATIC.resolve() not in file.parents:raise Problem('路径不存在',404)
                 if name=='index.html':
-                    products=[{'id':p['id'],'name':p['name']} for p in self.app.store.all('product','root')]
+                    products=[{'id':p['id'],'name':p['name']} for p in self.app.visible_products()]
                     directory=json.dumps(products).replace('<',r'\u003c')
                     bootstrap=f'window.WORKBENCH_TOKEN={json.dumps(self.server.token)};window.WORKBENCH_PRODUCTS={directory};'
                     data=file.read_text(encoding='utf-8').replace('/*BOOTSTRAP*/',bootstrap).encode('utf-8');return self.serve_bytes(data,'text/html; charset=utf-8')
@@ -106,7 +106,7 @@ class Handler(BaseHTTPRequestHandler):
         revision=(f'{scope}-' if scope else '')+('index-' if history_index else '')+('summary-' if compact else 'full-')+s.revision
         if q.get('since')==[revision]:
             return {'unchanged':True}
-        products=s.all('product','root')
+        products=app.visible_products()
         for i,p in enumerate(products):
             if scope and p['id']!=scope:
                 products[i]={key:p[key] for key in ('id','name')}
@@ -196,6 +196,7 @@ class Handler(BaseHTTPRequestHandler):
         p,tail=m.groups();app.product(p)
         if not tail and method=='PATCH':
             return app.update_product(p,b)
+        if tail=='delete' and method=='POST':return app.remove_product(p,b.get('name'))
         if tail=='sources' and method=='POST':return app.add_source(p,b)
         if tail=='sources/reference' and method=='POST':return app.reference_sources(p,b.get('selections'))
         if tail=='editing-guidelines' and method=='POST':return app.save_editing_guidelines(p,b.get('text'))

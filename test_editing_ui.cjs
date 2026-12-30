@@ -138,7 +138,7 @@ assert.equal(context.recentNarrations(january,new Date(2026,0,1,12)).length,2);
 workspace.narrations=[];
 context.editBatchDialog();
 assert.ok(modal.includes('选择已生成配音'));
-assert.equal(elements['#editNarrationSource'].value,'elevenlabs');
+assert.equal(elements['#editNarrationSource'].value,'local');
 elements['#editAudioKind'].value='narration';
 elements['#editNarrationSource'].value='elevenlabs';
 elements['#editNarrationSource'].onchange();

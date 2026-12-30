@@ -103,7 +103,7 @@ class EditingTest(unittest.TestCase):
             self.assertEqual([p['frames'] for p in remove_short_ending(parts,15,{},False)],expected)
 
     def test_preview_check_repairs_only_blocked_range_in_original_task(self):
-        from workbench.usage import SCHEMA
+        from workbench.usage import SCHEMA,workspace_limit
         import shutil
         w,p=self.w['id'],self.p['id']
         edit=self.app.editing
@@ -120,7 +120,7 @@ class EditingTest(unittest.TestCase):
         t.update(plan_revision='first',status='planned')
         self.app.store.put('edit_task',w,t)
         save(Path(str(self.asset['path'])+'.usage.json'),dict(schema=SCHEMA,source_sha256=self.asset['sha256'],
-             references=[dict(task_id=str(n),ranges=[[0,30]]) for n in range(3)]))
+             references=[dict(task_id=str(n),ranges=[[0,30]]) for n in range(workspace_limit(self.app.store,w))]))
         result=edit.action(p,w,b['id'],'replacement-options',dict(task_id=t['id']))
         self.assertEqual([x['index'] for x in result['issues']],[0])
         alt=next(x for x in result['issues'][0]['options'] if x['shot_id']=='blue')
@@ -1037,7 +1037,7 @@ class EditingTest(unittest.TestCase):
             shutil.copy2(self.intro,self.inputs/f'{number}.mp4')
             run(['ffmpeg','-v','error','-f','lavfi','-i',f'sine=duration={duration}','-f','wav',self.inputs/f'{number}.mp3'])
         b=self.create(mode='direct',matching_mode='duration',timing_basis='audio_duration')
-        with patch('vision_api.call',side_effect=AssertionError('unexpected model call')):
+        with patch('workbench.usage.LIMIT',3),patch('vision_api.call',side_effect=AssertionError('unexpected model call')):
             self.op(b,'plan')
         tasks=self.app.editing.tasks(self.w['id'],b['id'])
         self.assertEqual([t['status'] for t in tasks],['completed']*3+['needs_attention'],[t.get('error') for t in tasks])

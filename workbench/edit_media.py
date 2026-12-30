@@ -14,7 +14,7 @@ def run(args, *, cwd=None):
 
 
 def render(intro,audio,parts,folder,preview=False,keep_original_audio=False,check_cancel=lambda:None,
-           clips=(),music=None,music_volume=.15,output_name=None,target_duration=None,cues=(),sounds_by_id=None,reviewed_schedule=None):
+           clips=(),music=None,music_volume=.15,output_name=None,target_duration=None,cues=(),sounds_by_id=None,reviewed_schedule=None,voice_volume=1):
     folder=Path(folder).resolve();folder.mkdir(parents=True,exist_ok=False)
     width,height=(360,640) if preview else (1080,1920)
     body_frames=math.ceil((target_duration or media_duration(probe(audio),'audio'))*30-1e-7)
@@ -101,7 +101,7 @@ def render(intro,audio,parts,folder,preview=False,keep_original_audio=False,chec
     cmd=['ffmpeg','-v','error','-nostdin','-n','-f','concat','-safe','0','-i',folder/'video.txt',
          '-i',audio,'-f','concat','-safe','0','-i',folder/'original.txt']
     filters=(f'[1:a:0]aresample=48000:async=1:first_pts=0,aformat=sample_fmts=fltp:channel_layouts=stereo,'
-             f'apad,atrim=duration={body_frames/30},asetpts=PTS-STARTPTS,adelay={head_frames*1600}S:all=1,'
+             f'volume={voice_volume},apad,atrim=duration={body_frames/30},asetpts=PTS-STARTPTS,adelay={head_frames*1600}S:all=1,'
              f'apad,atrim=duration={expected}[voice];')
     mix='[2:a:0][voice]';count=2
     if music:

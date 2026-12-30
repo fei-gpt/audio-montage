@@ -65,6 +65,7 @@ function editingHistory(batches,batch,data){
     ${selector}
     <p class="small muted">${batch.rules.mode==='direct'?'直接输出':'先预览再确认'} · ${batch.tasks.length} 条 · 已有成片 ${completed} 条</p>
     ${batch.tasks.length&&batch.tasks.every(t=>!t.output&&!['queued','running','completed'].includes(t.status))?'<button id="deleteEditRecord" type="button">删除此记录</button>':''}
+    ${batch.rules.minimum_filename_number!=null?`<p class="small">素材编号筛选 · 从 ${esc(batch.rules.minimum_filename_number)} 开始</p>`:''}
     <div class="reference"><strong>本批剪辑要求</strong>
       <p class="result-note">${esc(batch.rules.request?.trim()?batch.rules.request:'本批未填写剪辑要求。')}</p>
     </div>
@@ -300,6 +301,9 @@ function editBatchDialog(referenceMode=false, preselectedNarrations=[]){
       :'当前产品和账号今天和昨天没有生成成功的 ElevenLabs 配音。'}</p>
       <button type="button" id="openNarrationHistory">前往 ElevenLabs 配音</button>`}</div>`:''}
   <div id="editNarrationUpload" class="refbox" style="margin-top:16px"><label class="field"><span id="editNarrationLabel">上传配音</span><input id="editNarration" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac" required><small id="editNarrationDuration" aria-live="polite"></small></label><p class="small muted" id="editAudioHint">画面使用当前账号素材库。</p></div>
+  ${referenceMode?'':`<div class="refbox" style="margin-top:12px"><label class="field">素材编号筛选<select id="editNumberFilter"><option value="all">使用全部素材</option><option value="after">只使用指定编号之后的素材</option></select></label>
+      <label class="field" id="editNumberField" hidden>文件名编号大于<input name="filename_after" type="number" min="0" max="999999999" step="1" placeholder="例如 150" disabled><small>填写 150，从视频151 开始选。按文件名末尾数字筛选。</small></label></div>`}
+  <label id="editVoiceVolume" class="field"><span>配音音量（%）</span><input type="number" name="voice_volume" min="0" max="150" value="100" required></label>
   <div id="editBackgroundMusic" class="refbox" style="margin-top:12px"><label class="field"><span id="editMusicLabel">本批背景音乐（可选）</span><select name="history_music_id" aria-label="音乐历史"><option value="">从历史选择音乐</option>${(w.background_music_history||[]).map(m=>`<option value="${esc(m.id)}">${esc(m.name)} · ${m.duration.toFixed(2)} 秒</option>`).join('')}</select><input id="editMusic" type="file" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac"><small id="editMusicDuration" aria-live="polite"></small></label><label id="editMusicVolume" class="field"><span>音乐音量（%）</span><input type="number" name="music_volume" min="0" max="100" value="15"></label><p id="editBatchMusicSummary" class="small muted" aria-live="polite"></p><p id="editBackgroundHint" class="small muted">音乐从每条视频的配音段开头播放，按各自时长裁切，播完后不循环。</p></div>
   ${!referenceMode?cuePanel():''}
   ${referenceMode?`<label class="field"><span>参考视频（任意画幅，最多 120 秒）</span><input id="editReference" type="file" accept=".mp4,.mov,.mkv,.webm" required></label><p class="small muted">按参考片的主体、动作和节奏匹配素材库镜头。可只传参考片做无配音预览。</p>`:''}<div id="editScripts"><label class="field"><span>整段配音文案（可选）</span><textarea name="script_0" placeholder="粘贴与配音对应的整段文案，无需提供字幕文件"></textarea></label></div>
@@ -307,7 +311,7 @@ function editBatchDialog(referenceMode=false, preselectedNarrations=[]){
     <div class="request-categories" ${P().shot_categories?.length?'':'hidden'} role="group" aria-label="展示类别"><small>展示类别（点击插入，多类用 + 连接）</small><div>${categoryButtonsHTML(P().shot_categories||[])}</div></div>
     <small>按时长选片时，可每行只写展示类别，默认优先使用，从第一镜顺延。重复两行占两镜，同一镜的多个标签用 + 连接。也可指定镜号或时间码；收尾写「最后一镜 静态展示+带货指引」。多条要求用换行或分号分隔。<br><strong>必须</strong>：第一镜必须用四把光剑旋转，只接受这个标签。最后一镜必须用四把光剑旋转+旋转到停下，先找恰好带这两个标签的素材。素材不足时，可用只带其中一个标签的素材补上。<br><strong>优先</strong>：最后一镜优先用带货指引。找不到合适镜头时可以换别的类别。<br><strong>排除</strong>：第三镜必须用单把光剑旋转，排除静止到旋转。</small></div>
   ${referenceMode?'':'<label class="field" id="editTargetDuration"><span>成片时长</span><select name="length_mode"><option value="voice">跟随配音</option><option value="music">跟随背景音乐</option><option value="custom">自定义秒数</option></select><input name="target_duration" aria-label="自定义成片秒数" placeholder="自定义秒数" type="number" min="0.1" max="600" step="0.001"><small id="editDurationLimit" hidden></small></label>'}
-  <label class="field" id="editVariantField"><span>候选数量</span><select name="variant_count"><option value="1">1 条</option><option value="5">5 条</option><option value="10">10 条</option><option value="15">15 条</option></select><small>多条候选沿用同一要求，先生成预览供你选择。只统计正式导出的素材引用。</small></label>
+  <label class="field" id="editVariantField"><span>候选数量</span><select name="variant_count">${(referenceMode?[1,5,10,15]:[1,2,3,4,5]).map(count=>`<option value="${count}">${count} 条</option>`).join('')}</select><small>多条候选沿用同一要求，先生成预览供你选择。只统计正式导出的素材引用。</small></label>
   <label class="field"><span>输出方式</span><select name="mode"><option value="preview">先预览再确认成片</option><option value="direct">直接输出（未人工审片）</option></select></label>
   <label class="field" id="editLanguage"><span>配音语言</span><select name="language"><option value="auto">自动检测</option><option value="en">英语</option><option value="es">西班牙语</option><option value="zh">中文</option></select></label>
   ${referenceMode?'':`<label class="field" id="editRequiredCuts"><span>必切时间点（可选）</span><textarea name="required_cuts" rows="2" maxlength="2000" placeholder="00:00:04:16"></textarea><small>按成片时间填写，每行一个。格式为 时:分:秒:帧（30 fps），例如 00:00:04:16 是 4 秒 16 帧。</small></label>`}
@@ -346,6 +350,15 @@ function editBatchDialog(referenceMode=false, preselectedNarrations=[]){
   const lengthMode=referenceMode?null:$('[name="length_mode"]'),seconds=referenceMode?null:$('[name="target_duration"]');
   const resetInspectors=[];
   function clearInspections(){for(const reset of resetInspectors)reset()}
+  if(!referenceMode){
+    const filter=$('#editNumberFilter'),number=$('[name="filename_after"]');
+    filter.onchange=()=>{
+      const enabled=filter.value==='after';
+      $('#editNumberField').hidden=!enabled;
+      number.disabled=!enabled;
+      number.required=enabled;
+    };
+  }
   function upload(file,kind){
     if(!uploaded.has(kind))uploaded.set(kind,new WeakMap());
     const files=uploaded.get(kind);
@@ -404,7 +417,7 @@ function editBatchDialog(referenceMode=false, preselectedNarrations=[]){
   const commonRequest=$('[name="request"]');
   const individualEditors=Array.from(generatedPicker?.querySelectorAll('[data-individual-editor]')||[]);
   const narrationSource=referenceMode?null:$('#editNarrationSource');
-  if(narrationSource)narrationSource.value='elevenlabs';
+  if(narrationSource)narrationSource.value=selected.size?'elevenlabs':'local';
   const usesHistory=()=>audioKind?.value!=='music'&&narrationSource?.value==='elevenlabs';
   $('#openNarrationHistory')?.addEventListener('click',()=>{
     $('#dialog').close();
@@ -483,6 +496,8 @@ function editBatchDialog(referenceMode=false, preselectedNarrations=[]){
       cuts.oninput=showCues;showCues();
     }
     $('#editMusicLabel').textContent=music?'主音乐（从历史选择或上传）':'本批背景音乐（可选）';
+    $('#editVoiceVolume').hidden=music||referenceMode;
+    $('[name="voice_volume"]').disabled=music||referenceMode;
     $('#editMusicVolume').hidden=music;
     $('#editBackgroundHint').hidden=music;
     if(lengthMode?.options){
@@ -551,7 +566,8 @@ function editBatchDialog(referenceMode=false, preselectedNarrations=[]){
   audioSettings();
   document.querySelectorAll('[data-edit-folder]').forEach(b=>b.onclick=async()=>{try{const input=$('#'+b.dataset.editFolder);const r=await api('/api/choose-folder','POST',{initial:input.value});if(r.path)input.value=r.path}catch(e){toast(e.message)}});
   form.onsubmit=e=>{e.preventDefault();const f=new FormData(form),file=narrator.files[0],musicOnly=audioKind?.value==='music',music=musicInput.files[0];
-    const body={auto_preview:true,variant_count:Number(f.get('variant_count')||1),mode:f.get('mode'),language:f.get('language'),request:f.get('request'),output_path:f.get('output_path'),model_path:f.get('model_path'),music_volume:Number(f.get('music_volume')),rights_allowed:f.has('rights_allowed'),keep_original_audio:f.has('keep_original_audio')};
+    const body={auto_preview:true,variant_count:Number(f.get('variant_count')||1),mode:f.get('mode'),language:f.get('language'),request:f.get('request'),output_path:f.get('output_path'),model_path:f.get('model_path'),voice_volume:Number(f.get('voice_volume')??100),music_volume:Number(f.get('music_volume')),rights_allowed:f.has('rights_allowed'),keep_original_audio:f.has('keep_original_audio')};
+    if(f.get('filename_after')!=null)body.filename_after=Number(f.get('filename_after'));
     const history=usesHistory();
     if(history&&selected.size===0)return toast('请至少选择一条配音');
     if(history&&selected.size>100)return toast('每批最多选择 100 条配音');
@@ -722,7 +738,7 @@ function editTaskDialog(id,b=currentEditBatch()){
   const t=b?.tasks.find(t=>t.id===id);if(!t)return;
   const busy=['queued','running'].includes(t.status),off=closedEditStatuses.has(t.status);
   const ready=['ready','timing_ready'].includes(t.status),canContinue=stoppedEditStatuses.has(t.status)||t.status==='needs_attention';
-  dialog(t.name,`<div style="max-height:72vh;overflow:auto"><p>${badge(editStatusLabel(t))} ${t.source_warning?'':esc(t.stage)}</p>${t.source_warning||t.error?`<p class="error">${esc(t.source_warning||t.error)}</p>`:''}
+  dialog(t.name,`<div class="edit-task-details"><p>${badge(editStatusLabel(t))} ${t.source_warning?'':esc(t.stage)}</p>${t.source_warning||t.error?`<p class="error">${esc(t.source_warning||t.error)}</p>`:''}
   <p class="small file-path">${b.rules.reference_only?'参考片（无配音）':b.rules.audio_kind==='music'?'音乐':'配音'}：${esc(t.name)}${t.intro?`<br>原批次前段：${esc(t.intro)}`:''}</p>${t.individual_request?`<details open><summary>单条补充要求</summary><p class="result-note">${esc(t.individual_request)}</p></details>`:''}${t.script?`<details><summary>用户提供的整段文案</summary><p class="result-note">${esc(t.script)}</p></details>`:''}
   ${t.output||t.preview?`<video class="preview-video" controls playsinline preload="metadata" src="${esc((t.output||t.preview).media_url)}"></video>${t.output?`<p>${editDownloadLink(t.output)} · ${t.human_reviewed?'已确认预览':'未人工审片'}</p>`:''}`:''}
   ${t.preview&&t.plan&&!busy&&!off&&!t.source_warning&&!b.reference?cuePanel(true,t.preview.report?.cue_schedule||[]):''}
