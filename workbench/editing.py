@@ -601,10 +601,13 @@ class Editing:
             matching,basis='duration','sentences'
         if matching not in {'duration','semantic'} or basis not in {'audio_duration','sentences'}:raise Problem('匹配方式或时间依据无效')
         if matching=='semantic' and basis!='sentences':raise Problem('语义匹配需要实际配音时间轴')
+        request=body.get('request','')
+        if not isinstance(request,str) or len(request)>10000:
+            raise Problem('本批通用剪辑要求最多 10000 字')
         batch={'id':bid,'product_id':p,'workspace_id':w,'input_mode':'paired','input_path':str(root),'output_path':str(output),
                'created_at':now(),'rules':{'matching_mode':matching,'timing_basis':basis,'auto_preview':body.get('auto_preview') is True,'mode':mode,'language':language,'keep_original_audio':body.get('keep_original_audio') is True,
                'rights_allowed':body.get('rights_allowed') is True,'timing_confirmed':body.get('timing_confirmed') is True,
-               'model_path':str(body.get('model_path','')),'request':str(body.get('request',''))[:10000],
+               'model_path':str(body.get('model_path','')),'request':request,
                'width':1080,'height':1920,'fps':30,'batch_dedup':True},
                'product_profile':self.app.product(p).get('profile',{})}
         if paired_mode:
@@ -902,9 +905,10 @@ class Editing:
         text='\n'.join([b['rules'].get('request',''),t.get('individual_request','')])
         thresholds=[value for line in re.split(r'[\n；;。]+',text) if (value:=filename_threshold(line)) is not None]
         if thresholds:b=dict(b,rules=dict(b['rules'],minimum_filename_number=max(*thresholds,b['rules'].get('minimum_filename_number',0))))
-        if 'individual_request' not in t:return b
+        paired_request='pairing_report' in b and b['rules'].get('request','').strip()
+        if 'individual_request' not in t and not paired_request:return b
         rules=dict(b['rules'])
-        rules['request']='\n'.join(text for text in (rules['request'],t['individual_request']) if text.strip())
+        rules['request']='\n'.join(line for line in (rules.get('request',''),t.get('individual_request','')) if line.strip())
         if rules['matching_mode']=='duration':
             if product is None:product=self.app.product(t['product_id'])
             self.apply_duration_request(rules,product,t.get('target_duration',t['audio_duration']))

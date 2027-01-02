@@ -13,7 +13,7 @@ async function api(url,method='GET',body){let r;try{r=await fetch(url,{method,he
 function toast(text){if($('#dialog').open){let box=$('#dialog').querySelector('.dialogMessage');if(!box){box=document.createElement('div');box.className='dialogMessage error';box.setAttribute('role','status');$('#dialog .dialog-inner').append(box)}box.textContent=text;return}$('#toast').textContent=text;$('#toast').hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>$('#toast').hidden=true,6000)}
 async function action(fn){if(loading)return;loading=true;try{await fn();await refresh()}catch(e){toast(e.message)}finally{loading=false}}
 window.addEventListener('storage',event=>{
-  if(event.key==='workbench-category-change')refresh(!$('#editCreate')).catch(e=>toast(e.message));
+  if(event.key==='workbench-category-change')refresh(!($('#editCreate')||$('#pairBatchForm'))).catch(e=>toast(e.message));
 });
 let refreshSequence=0;
 let loadedScope, pendingScope;
@@ -63,7 +63,7 @@ async function refresh(renderPage=true,background=false){
       try{localStorage.setItem('workbench-product-names',JSON.stringify(state.products.map(({id,name})=>({id,name}))))}catch{}
     }
     const labels=P()?.shot_categories||[];
-    if(previousLabels!==JSON.stringify(labels))$('#editCreate')?.updateCategoryButtons?.(labels);
+    if(previousLabels!==JSON.stringify(labels))($('#editCreate')||$('#pairBatchForm'))?.updateCategoryButtons?.(labels);
     if(pid&&!P())pid=null;
     if(wid&&!W())wid=null;
     $('#engineStatus').textContent=`${state.capabilities.hypit?'Hypit已就绪':'FFmpeg证据准备'} · ${state.capabilities.vision_ready?'视觉服务可用':'视觉服务待配置'}`;
